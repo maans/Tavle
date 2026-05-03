@@ -3270,6 +3270,61 @@ body.focus-mode:not(.clock-focus-visible) .globalClock{
 }
 
 
+
+
+/* v1.0.20-dev: maximized focus layer */
+body.focus-maximized .toolbar,
+body.focus-maximized .topbar,
+body.focus-maximized #title,
+body.focus-maximized #toolbarPeek,
+body.focus-maximized #toolbarWakeZone,
+body.focus-maximized #toolbarPinFloat{
+  display:none!important;
+}
+body.focus-maximized .widget:not(.focusTarget){
+  display:none!important;
+}
+body.focus-maximized .widget.focusTarget{
+  left:50%!important;
+  top:50%!important;
+  width:calc(100vw - 56px)!important;
+  height:calc(100vh - 56px)!important;
+  transform:translate(-50%,-50%) rotate(0deg)!important;
+  z-index:10050!important;
+  opacity:1!important;
+  filter:none!important;
+  box-shadow:0 0 0 5px rgba(109,93,252,.75),0 24px 70px rgba(0,0,0,.42)!important;
+}
+body.focus-maximized .widget.focusTarget .chrome,
+body.focus-maximized .widget.focusTarget .resize,
+body.focus-maximized .widget.focusTarget .rotater{
+  display:none!important;
+}
+body.focus-maximized .widget.focusTarget .content{
+  height:100%!important;
+  border-radius:12px!important;
+  overflow:auto!important;
+}
+body.focus-maximized .widget.focusTarget .content.pdf .pdfControls,
+body.focus-maximized .widget.focusTarget .content.pdf .widget-control{
+  display:none!important;
+}
+body.focus-maximized .widget.focusTarget .content.pdf .pdfJsViewer{
+  height:100%!important;
+}
+body.focus-maximized #focusExit{
+  display:block!important;
+}
+body.focus-maximized .groupLock{
+  display:none!important;
+}
+body.focus-maximized:not(.focus-mode):not(.focus-edit):not(.focus-presentation) #toolbarFallback{
+  display:flex!important;
+  visibility:visible!important;
+  pointer-events:auto!important;
+  z-index:10090!important;
+}
+
 /* v1.0.9-dev: presentation shortcut visual indicator */
 .presentationModeToast{
   position:absolute;
@@ -3389,14 +3444,15 @@ body.focus-mode:not(.clock-focus-visible) .globalClock{
         return;
       }
       const shiftShortcutKey = (key==='?' || key==='/') ? '?' : key;
-      if((key==='f' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) ||
+      if(((key==='f') && !e.metaKey && !e.ctrlKey && !e.altKey) ||
          (e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && ['p','a','v','i','b','g','r','h','s','t','l','u','?'].includes(shiftShortcutKey))){
         const api=window.tavleShortcutAPI;
         if(!api) return;
         e.preventDefault();
         e.stopPropagation();
         if(e.stopImmediatePropagation) e.stopImmediatePropagation();
-        if(key==='f') api.toggleFocusShortcut&&api.toggleFocusShortcut();
+        if(key==='f' && e.shiftKey) api.toggleMaximizedFocusShortcut&&api.toggleMaximizedFocusShortcut();
+        else if(key==='f') api.toggleFocusShortcut&&api.toggleFocusShortcut();
         else api.createShortcutWidget&&api.createShortcutWidget(shiftShortcutKey);
       }
     },true);
@@ -3674,8 +3730,16 @@ function render(){document.querySelectorAll('.widget').forEach(e=>e.remove());ap
 function addWidget(type,data={}){const w={id:uid(),type,x:140+Math.random()*80,y:130+Math.random()*80,w:(type==='wheel'||type==='groups'||type==='wordcloud'||type==='poll')?860:(type==='text'?420:520),h:type==='wheel'?560:(type==='groups'?520:(type==='wordcloud'?430:(type==='poll'?460:(type==='timer'?260: type==='link'?230:320)))),z:z++,rotation:0,locked:false,title:titles[type]||type,data};slide().widgets.push(w);makeWidget(w);select(w.id);save();return w}
 const titles={text:'Tekst',video:'Video',wheel:'Lykkehjulet',groups:'Grupper',wordcloud:'Ordsky',poll:'Afstemning',timer:'Timer',image:'Billede',link:'Link',pdf:'PDF'};
 function transformFor(w){return`translate(${w.x}px,${w.y}px) rotate(${w.rotation||0}deg)`}
+
+function resetWidgetRotation(w,el){
+  if(!w||!el)return;
+  w.rotation=0;
+  el.style.transform=transformFor(w);
+  save();
+  if(typeof toast==='function')toast('Rotation nulstillet');
+}
 function findWidget(id){return (slide().widgets||[]).find(w=>String(w.id)===String(id));}
-function makeWidget(w){const el=document.createElement('div');el.className='widget '+(w.type==='image'?'imageWidget':'');el.dataset.id=w.id;el.dataset.type=w.type;el.style.width=w.w+'px';el.style.height=w.h+'px';el.style.setProperty('--widget-w', w.w+'px');el.style.setProperty('--widget-h', w.h+'px');el.style.zIndex=w.z;el.style.transform=transformFor(w);el.innerHTML=`<div class="chrome"><span class="titleText">${w.title||titles[w.type]}</span><div class="mini"><button data-act="up">⬆</button><button data-act="down">⬇</button><button data-act="lock">${w.locked?'🔒':'🔓'}</button><button data-act="move" title="Flyt eller kopiér til anden tavle">↪</button><button type="button" data-act="del" title="Luk">×</button></div></div><div class="content"></div><div class="resize"></div><div class="rotater">↻</div>`;app.appendChild(el);fillContent(el,w); wireWidget(el,w);}
+function makeWidget(w){const el=document.createElement('div');el.className='widget '+(w.type==='image'?'imageWidget':'');el.dataset.id=w.id;el.dataset.type=w.type;el.style.width=w.w+'px';el.style.height=w.h+'px';el.style.setProperty('--widget-w', w.w+'px');el.style.setProperty('--widget-h', w.h+'px');el.style.zIndex=w.z;el.style.transform=transformFor(w);el.innerHTML=`<div class="chrome"><span class="titleText">${w.title||titles[w.type]}</span><div class="mini"><button data-act="up">⬆</button><button data-act="down">⬇</button><button data-act="max" title="Maksimer">⛶</button><button data-act="lock">${w.locked?'🔒':'🔓'}</button><button data-act="move" title="Flyt eller kopiér til anden tavle">↪</button><button type="button" data-act="del" title="Luk">×</button></div></div><div class="content"></div><div class="resize"></div><div class="rotater">↻</div>`;app.appendChild(el);fillContent(el,w); wireWidget(el,w);}
 
 function shuffleArray(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function makeGroupsFromList(names,size){names=shuffleArray(names.filter(Boolean));size=Math.max(1,Number(size)||2);const groups=[];for(let i=0;i<names.length;i+=size)groups.push(names.slice(i,i+size));if(groups.length>1&&groups[groups.length-1].length===1){groups[groups.length-2].push(groups[groups.length-1][0]);groups.pop()}return groups}
@@ -4172,6 +4236,8 @@ window.forceShowToolbar=showToolbar;
 
 /* v115 TEST: two focus modes: edit focus + presentation focus */
 let focusMode=null; // null | 'edit' | 'presentation'
+let focusMaximized=false; // v1.0.20-dev: temporary maximized widget/focus
+let focusMaxReturnMode=null; // null | 'edit' | 'presentation'
 let focusPointer={x:0,y:0,moved:false,t:0};
 
 function clearFocusTarget(){
@@ -4188,6 +4254,62 @@ function updateFocusButtons(){
   if(editBtn)editBtn.classList.toggle('active',focusMode==='edit');
   if(presBtn)presBtn.classList.toggle('active',focusMode==='presentation');
 }
+function updateFocusExitLabel(){
+  const btn=document.getElementById('focusExit');
+  if(!btn)return;
+  if(focusMaximized){
+    btn.textContent='× maksimeret';
+    btn.title='Afslut maksimeret visning';
+    btn.setAttribute('aria-label','Afslut maksimeret visning');
+  }else{
+    btn.textContent='× fokus';
+    btn.title='Afslut fokus';
+    btn.setAttribute('aria-label','Afslut fokus');
+  }
+}
+function setFocusMaximized(on){
+  if(on){
+    let target=document.querySelector('.widget.focusTarget');
+    if(!target && selected){
+      try{target=document.querySelector('.widget[data-id="'+CSS.escape(String(selected))+'"]')}catch(e){target=document.querySelector('.widget[data-id="'+String(selected).replace(/"/g,'\\"')+'"]')}
+      if(target) setFocusTarget(target);
+    }
+    if(!target){
+      try{toast('Vælg en widget først')}catch(e){}
+      return;
+    }
+    focusMaxReturnMode=focusMode||null;
+    focusMaximized=true;
+    document.body.classList.add('focus-maximized');
+    const btn=document.getElementById('focusExit');
+    if(btn)btn.classList.remove('hidden');
+    updateFocusExitLabel();
+    try{setToolbarHidden(true)}catch(e){}
+    try{toast('Maksimeret')}catch(e){}
+    return;
+  }
+  focusMaximized=false;
+  document.body.classList.remove('focus-maximized');
+  if(!focusMaxReturnMode){
+    clearFocusTarget();
+    const btn=document.getElementById('focusExit');
+    if(btn && !focusMode)btn.classList.add('hidden');
+    updateFocusExitLabel();
+    try{setToolbarHidden(false)}catch(e){}
+    try{toast('Gendannet')}catch(e){}
+  }else{
+    updateFocusExitLabel();
+    try{toast('Fokus')}catch(e){}
+  }
+  focusMaxReturnMode=null;
+}
+function toggleFocusMaximized(){
+  if(focusMaximized){
+    setFocusMaximized(false);
+    return;
+  }
+  setFocusMaximized(true);
+}
 function setFocusMode(mode){
   focusMode=mode;
   if(focusMode){
@@ -4197,9 +4319,11 @@ function setFocusMode(mode){
   document.body.classList.toggle('focus-mode',!!focusMode); // legacy, only used for exit button
   document.body.classList.toggle('focus-edit',focusMode==='edit');
   document.body.classList.toggle('focus-presentation',focusMode==='presentation');
+  if(!focusMode){focusMaximized=false;focusMaxReturnMode=null;document.body.classList.remove('focus-maximized');}
   const btn=document.getElementById('focusExit');
-  if(btn)btn.classList.toggle('hidden',!focusMode);
-  if(!focusMode)clearFocusTarget();
+  if(btn)btn.classList.toggle('hidden',!focusMode && !focusMaximized);
+  updateFocusExitLabel();
+  if(!focusMode && !focusMaximized)clearFocusTarget();
   updateFocusButtons();
   try{
     if(focusMode==='presentation'){
@@ -4239,11 +4363,17 @@ document.addEventListener('pointerup',e=>{
 },{passive:true});
 
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape' && focusMode)setFocusMode(null);
+  if(e.key==='Escape' && (focusMode||focusMaximized)){
+    e.preventDefault();
+    focusMaximized=false;
+    focusMaxReturnMode=null;
+    document.body.classList.remove('focus-maximized');
+    setFocusMode(null);
+  }
 });
 
 const focusExitBtn=document.getElementById('focusExit');
-if(focusExitBtn)focusExitBtn.onclick=e=>{e.preventDefault();e.stopPropagation();setFocusMode(null)};
+if(focusExitBtn)focusExitBtn.onclick=e=>{e.preventDefault();e.stopPropagation();focusMaximized=false;focusMaxReturnMode=null;document.body.classList.remove('focus-maximized');setFocusMode(null)};
 
 
 /* v118 TEST: capture widget choice in presentation focus before other handlers can swallow the tap */
@@ -4282,6 +4412,9 @@ window.tavleShortcutAPI={
     setFocusMode(mode);
     setTimeout(()=>setFocusTarget(el),0);
     try{toast('Fokus')}catch(e){}
+  },
+  toggleMaximizedFocusShortcut(){
+    toggleFocusMaximized();
   },
   createShortcutWidget(key){
     key=String(key||'').toLowerCase();
@@ -4698,8 +4831,13 @@ function wireWidget(el,w){
    const isTap=!layerTap.moved && Date.now()-layerTap.t<320;
    if(isTap && (!layerTap.ignore || w.type==='text'))bringWidgetToFront(w,el);
    layerTap.t=0;
- },{passive:true});el.querySelector('[data-act=del]').onclick=e=>{e.stopPropagation(); if(confirm('Slet widget?')){slide().widgets=slide().widgets.filter(x=>x.id!==w.id);el.remove();save()}};el.querySelector('[data-act=up]').onclick=e=>{e.stopPropagation();w.z=++z;el.style.zIndex=w.z;save()};el.querySelector('[data-act=down]').onclick=e=>{e.stopPropagation();w.z=Math.max(1,w.z-2);el.style.zIndex=w.z;save()};el.querySelector('[data-act=lock]').onclick=e=>{e.stopPropagation();w.locked=!w.locked;render()};el.querySelector('[data-act=move]').onclick=e=>{e.stopPropagation();widgetMoveModal(w)};
- let drag=false,rot=false,res=false,start={}; const chrome=el.querySelector('.chrome'), rh=el.querySelector('.rotater'), rez=el.querySelector('.resize');
+ },{passive:true});el.querySelector('[data-act=del]').onclick=e=>{e.stopPropagation(); if(confirm('Slet widget?')){slide().widgets=slide().widgets.filter(x=>x.id!==w.id);el.remove();save()}};el.querySelector('[data-act=up]').onclick=e=>{e.stopPropagation();w.z=++z;el.style.zIndex=w.z;save()};el.querySelector('[data-act=down]').onclick=e=>{e.stopPropagation();w.z=Math.max(1,w.z-2);el.style.zIndex=w.z;save()};el.querySelector('[data-act=max]').onclick=e=>{e.preventDefault();e.stopPropagation();select(w.id);setFocusTarget(el);toggleFocusMaximized()};el.querySelector('[data-act=lock]').onclick=e=>{e.stopPropagation();w.locked=!w.locked;render()};el.querySelector('[data-act=move]').onclick=e=>{e.stopPropagation();widgetMoveModal(w)};
+ let drag=false,rot=false,res=false,start={}; let rotHoldTimer=null, rotHoldStart=null, rotHoldDidReset=false; const chrome=el.querySelector('.chrome'), rh=el.querySelector('.rotater'), rez=el.querySelector('.resize');
+ if(rh){
+   rh.title='Dobbeltklik / hold inde for at nulstille rotation';
+   rh.addEventListener('dblclick',e=>{e.preventDefault();e.stopPropagation();rot=false;rotHoldDidReset=true;resetWidgetRotation(w,el)});
+   rh.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation()});
+ }
  chrome.addEventListener('pointerdown',e=>{
    if(w.locked)return;
    
@@ -4716,6 +4854,15 @@ function wireWidget(el,w){
     e.stopPropagation();
     select(w.id);
     rot=true;
+    rotHoldDidReset=false;
+    rotHoldStart={x:e.clientX,y:e.clientY};
+    clearTimeout(rotHoldTimer);
+    rotHoldTimer=setTimeout(()=>{
+      rot=false;
+      rotHoldDidReset=true;
+      resetWidgetRotation(w,el);
+      try{rh.releasePointerCapture(e.pointerId)}catch(_e){}
+    },650);
     const cx=w.x+w.w/2, cy=w.y+w.h/2;
     start={
       cx,cy,
@@ -4739,6 +4886,10 @@ function wireWidget(el,w){
       el.style.setProperty('--widget-h',w.h+'px');
     }
     if(rot){
+      if(rotHoldStart && (Math.abs(e.clientX-rotHoldStart.x)>6 || Math.abs(e.clientY-rotHoldStart.y)>6)){
+        clearTimeout(rotHoldTimer);
+        rotHoldTimer=null;
+      }
       const nowAngle=Math.atan2(e.clientY-start.cy,e.clientX-start.cx)*180/Math.PI;
       let delta=nowAngle-start.startAngle;
       if(delta>180)delta-=360;
@@ -4749,7 +4900,11 @@ function wireWidget(el,w){
       el.style.transform=transformFor(w);
     }
   });
- ['pointerup','pointercancel'].forEach(ev=>el.addEventListener(ev,()=>{if(drag||res||rot)save();drag=res=rot=false}));}
+ ['pointerup','pointercancel'].forEach(ev=>el.addEventListener(ev,()=>{
+    clearTimeout(rotHoldTimer); rotHoldTimer=null; rotHoldStart=null;
+    if(drag||res||rot)save();
+    drag=res=rot=false; rotHoldDidReset=false;
+  }));}
 function focusTextWidgetEditor(id,selectAll=false){
   setTimeout(()=>{
     try{
@@ -5130,7 +5285,9 @@ function showQuickHelp(){
       <div class="answer">
         <ul>
           <li><b>P</b> eller <b>R</b> skifter mellem redigering og præsentation.</li>
-          <li><b>F</b> går ind/ud af fokus på den valgte widget. <b>Esc</b> går også ud af fokus.</li>
+          <li><b>F</b> går ind/ud af fokus på den valgte widget.</li>
+          <li><b>Shift + F</b> maksimerer den valgte/fokuserede widget. Tryk <b>Shift + F</b> igen for at vende tilbage til den forrige visning.</li>
+          <li><b>Esc</b> går altid helt tilbage til normal visning, også fra maksimeret fokus. På touch kan du bruge <b>× fokus</b>/<b>× maksimeret</b> øverst til højre.</li>
           <li><b>Shift + A</b> tekst, <b>Shift + P</b> PDF, <b>Shift + I</b> billede.</li>
           <li><b>Shift + B</b> backup, <b>Shift + G</b> grid, <b>Shift + R</b> grupper.</li>
           <li><b>Shift + H</b> hjul, <b>Shift + S</b> ordsky, <b>Shift + T</b> timer.</li>
@@ -5139,7 +5296,7 @@ function showQuickHelp(){
           <li><b>↑</b> og <b>↓</b> scroller PDF’en, når en PDF-widget er aktiv eller i fokus.</li>
           <li><b>1–9</b> går direkte til tavle 1–9. <b>0</b> går til tavle 10.</li>
         </ul>
-        <p>Genvejene virker ikke, mens du skriver i et tekstfelt.</p>
+        <p>Genvejene virker ikke, mens du skriver i et tekstfelt. I redigering kan værktøjslinjeknappen nederst til højre også bruges til at forlade en direkte maksimeret widget.</p>
       </div>
     </details>
 
@@ -5961,7 +6118,12 @@ wireRobustWidgetClose();render();normalizeDomLayerOrder();updateSlidesOverviewVi
   function updateFallbackVisual(){
     const b = document.getElementById('toolbarFallback');
     if(!b) return;
-    if(appIsPresentationOrFocus()){
+    const directMaximized = document.body.classList.contains('focus-maximized') &&
+      !document.body.classList.contains('focus-mode') &&
+      !document.body.classList.contains('focus-edit') &&
+      !document.body.classList.contains('focus-presentation') &&
+      !app.classList.contains('present');
+    if(appIsPresentationOrFocus() && !directMaximized){
       b.style.setProperty('display','none','important');
       b.style.setProperty('visibility','hidden','important');
       b.style.setProperty('pointer-events','none','important');
@@ -5970,9 +6132,14 @@ wireRobustWidgetClose();render();normalizeDomLayerOrder();updateSlidesOverviewVi
     b.style.setProperty('display','flex','important');
     b.style.setProperty('visibility','visible','important');
     b.style.setProperty('pointer-events','auto','important');
-    const isVisible = visibleToolbar(toolbar());
-    b.textContent = isVisible ? '⌄' : '⌃';
-    b.title = isVisible ? 'Skjul værktøjslinje' : 'Vis værktøjslinje';
+    if(directMaximized){
+      b.textContent = '⌃';
+      b.title = 'Afslut maksimeret visning og vis værktøjslinje';
+    }else{
+      const isVisible = visibleToolbar(toolbar());
+      b.textContent = isVisible ? '⌄' : '⌃';
+      b.title = isVisible ? 'Skjul værktøjslinje' : 'Vis værktøjslinje';
+    }
     b.setAttribute('aria-label', b.title);
   }
   function clearHiddenState(){
@@ -6012,6 +6179,11 @@ wireRobustWidgetClose();render();normalizeDomLayerOrder();updateSlidesOverviewVi
   }
   function activate(e){
     stopOnly(e);
+    if(document.body.classList.contains('focus-maximized') && !app.classList.contains('present') && !document.body.classList.contains('focus-mode') && !document.body.classList.contains('focus-edit') && !document.body.classList.contains('focus-presentation')){
+      if(typeof setFocusMaximized==='function') setFocusMaximized(false);
+      clearHiddenState();
+      return;
+    }
     if(appIsPresentationOrFocus()) return;
     const now = Date.now();
     if(now - lastActivation < 450) return;
@@ -6022,6 +6194,11 @@ wireRobustWidgetClose();render();normalizeDomLayerOrder();updateSlidesOverviewVi
   }
   function clickFallback(e){
     stopOnly(e);
+    if(document.body.classList.contains('focus-maximized') && !app.classList.contains('present') && !document.body.classList.contains('focus-mode') && !document.body.classList.contains('focus-edit') && !document.body.classList.contains('focus-presentation')){
+      if(typeof setFocusMaximized==='function') setFocusMaximized(false);
+      clearHiddenState();
+      return;
+    }
     if(appIsPresentationOrFocus()) return;
     const now = Date.now();
     if(now - lastActivation < 650) return;
